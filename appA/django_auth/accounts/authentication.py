@@ -77,5 +77,12 @@ class KeycloakJWTAuthentication(BaseAuthentication):
             if profile.keycloak_sub != sub:
                 profile.keycloak_sub = sub
                 profile.save(update_fields=["keycloak_sub"])
+                
+        # Attache la liste des rôles realm Keycloak (claim "realm_access.roles")
+        # à l'instance utilisateur, pour que les classes de permission DRF
+        # (ex: IsAdmin) puissent les lire via request.user.keycloak_roles.
+        # Ceci n'est PAS persisté en base : c'est valable pour la durée de
+        # cette requête uniquement, et reflète toujours l'état actuel du token.
+        user.keycloak_roles = payload.get("realm_access", {}).get("roles", [])
 
         return (user, token)

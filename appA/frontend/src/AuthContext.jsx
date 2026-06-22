@@ -17,11 +17,17 @@ export function AuthProvider({ children }) {
 
     // Infos de base immédiatement disponibles depuis le token Keycloak
     const tokenInfo = keycloak.tokenParsed || {};
+    const realmRoles = tokenInfo.realm_access?.roles || [];
+    const clientRoles = tokenInfo.resource_access?.[keycloak.clientId]?.roles || [];
+    const allRoles = [...realmRoles, ...clientRoles];
+
     setUser({
       username: tokenInfo.preferred_username,
       email: tokenInfo.email,
       first_name: tokenInfo.given_name,
       last_name: tokenInfo.family_name,
+      roles: allRoles,
+      IsAdmin: realmRoles.some((r) => r.toLowerCase() === 'admin'),
     });
 
     // Optionnel : compléter avec les infos renvoyées par l'API Django

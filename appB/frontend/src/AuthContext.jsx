@@ -7,6 +7,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  
 
   const refreshProfile = useCallback(async () => {
     if (!keycloak.authenticated) {
@@ -16,11 +17,16 @@ export function AuthProvider({ children }) {
     }
 
     const tokenInfo = keycloak.tokenParsed || {};
+    const realmRoles = tokenInfo.realm_access?.roles || [];
+    const clientRoles = tokenInfo.resource_access?.[keycloak.clientId]?.roles || [];
+    const allRoles = [...realmRoles, ...clientRoles];
     setUser({
       username: tokenInfo.preferred_username,
       email: tokenInfo.email,
       first_name: tokenInfo.given_name,
       last_name: tokenInfo.family_name,
+      roles: allRoles,
+      IsAdmin: realmRoles.some((r) => r.toLowerCase() === 'admin'),
     });
 
     try {
@@ -44,7 +50,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout, refreshProfile, keycloak }}>
       {children}
-    </AuthContext.Provider>
+    </AuthContext.Provider> 
   );
 }
 

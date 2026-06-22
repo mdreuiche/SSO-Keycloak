@@ -79,6 +79,24 @@
         "attributes": {}
       },
       {
+        "id": "3eb71378-3337-4f3a-b0a7-bb83487af5e1",
+        "name": "User",
+        "description": "utilisateur normal",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ad7454f6-47c7-4742-bd12-ffd279e95958",
+        "attributes": {}
+      },
+      {
+        "id": "c7c844af-37ab-44a8-b811-9748d1edb0cc",
+        "name": "Admin",
+        "description": "administrateur des applications",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ad7454f6-47c7-4742-bd12-ffd279e95958",
+        "attributes": {}
+      },
+      {
         "id": "58e36c0c-fadd-4fab-b1c7-2667880749bf",
         "name": "offline_access",
         "description": "${role_offline-access}",
@@ -424,12 +442,10 @@
   "otpPolicyInitialCounter": 0,
   "otpPolicyDigits": 6,
   "otpPolicyLookAheadWindow": 1,
-  "otpPolicyPeriod": 30,
+  "otpPolicyPeriod": 60,
   "otpPolicyCodeReusable": false,
   "otpSupportedApplications": [
-    "totpAppFreeOTPName",
-    "totpAppGoogleName",
-    "totpAppMicrosoftAuthenticatorName"
+    "totpAppFreeOTPName"
   ],
   "localizationTexts": {},
   "webAuthnPolicyRpEntityName": "keycloak",
@@ -1655,7 +1671,22 @@
     "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
     "strictTransportSecurity": "max-age=31536000; includeSubDomains"
   },
-  "smtpServer": {},
+  "smtpServer": {
+    "allowutf8": "",
+    "debug": "false",
+    "replyToDisplayName": "",
+    "starttls": "false",
+    "auth": "false",
+    "writeTimeout": "10000",
+    "envelopeFrom": "",
+    "ssl": "false",
+    "timeout": "10000",
+    "host": "SMTP",
+    "replyTo": "",
+    "from": "shoyohinata556@gmail.com",
+    "fromDisplayName": "",
+    "connectionTimeout": "10000"
+  },
   "eventsEnabled": false,
   "eventsListeners": [
     "jboss-logging"
@@ -2543,7 +2574,7 @@
       "name": "Configure OTP",
       "providerId": "CONFIGURE_TOTP",
       "enabled": true,
-      "defaultAction": false,
+      "defaultAction": true,
       "priority": 10,
       "config": {}
     },

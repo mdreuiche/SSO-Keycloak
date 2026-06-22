@@ -14,6 +14,7 @@ export default function Profile() {
   const fullName = (user.first_name && user.last_name)
     ? `${user.first_name} ${user.last_name}`
     : null;
+  const role = user.IsAdmin ? 'Administrateur' : 'Utilisateur';;
 
   return (
     <div style={{ maxWidth: '600px', margin: '0 auto' }}>
@@ -31,6 +32,7 @@ export default function Profile() {
         <p><span><strong>Nom d'utilisateur :</strong></span><span>{user.username}</span></p>
         <p><span><strong>Email :</strong></span><span>{user.email}</span></p>
         <p><span><strong>Nom complet :</strong></span><span>{fullName || <em>Non renseigné</em>}</span></p>
+        <p><span><strong>Role :</strong></span><span>{role}</span></p>
         {user.message && (
           <p><span><strong>Message API :</strong></span><span>{user.message}</span></p>
         )}
