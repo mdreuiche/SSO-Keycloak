@@ -1,0 +1,121 @@
+version: "3.9"
+
+# ============================================================
+#  SSO Keycloak - docker-compose.yml
+#  Services :
+#    - keycloak      : Authorization Server (port 8080)
+#    - django        : Backend appA - Resource Server (port 8000)
+#    - springboot    : Backend appB - Resource Server (port 8081)
+#    - frontend-a    : React appA servi par Nginx (port 5173)
+#    - frontend-b    : React appB servi par Nginx (port 5174)
+# ============================================================
+
+services:
+
+  # ----------------------------------------------------------
+  # 1. Keycloak - Authorization Server
+  # ----------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: 8080
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: 8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      # Le realm-export.json est importé automatiquement au démarrage
+      - ./realm-export.json:/opt/keycloak/data/import/realm-export.json
+    ports:
+      - "8080:8080"
+    networks:
+      - sso-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/realms/sso/.well-known/openid-configuration || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # ----------------------------------------------------------
+  # 2. Django - Backend appA (Resource Server)
+  # ----------------------------------------------------------
+  django:
+    build:
+      context: ./appA/django_auth
+      dockerfile: Dockerfile
+    container_name: django-appA
+    environment:
+      DJANGO_SECRET_KEY: "change-me-in-production-secret-key-very-long"
+      DEBUG: "True"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,django"
+      KEYCLOAK_URL: "http://keycloak:8080"
+      KEYCLOAK_REALM: "sso"
+      KEYCLOAK_AUDIENCE: "appA"
+      CORS_ALLOWED_ORIGINS: "http://localhost:5173"
+    ports:
+      - "8000:8000"
+    networks:
+      - sso-network
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  # ----------------------------------------------------------
+  # 3. Spring Boot - Backend appB (Resource Server)
+  # ----------------------------------------------------------
+  springboot:
+    build:
+      context: ./appB/backend
+      dockerfile: Dockerfile
+    container_name: springboot-appB
+    environment:
+      KEYCLOAK_ISSUER_URI: "http://keycloak:8080/realms/sso"
+      KEYCLOAK_EXPECTED_AUDIENCE: "appB"
+      CORS_ALLOWED_ORIGINS: "http://localhost:5174"
+    ports:
+      - "8081:8081"
+    networks:
+      - sso-network
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  # ----------------------------------------------------------
+  # 4. Frontend appA - React buildé, servi par Nginx
+  # ----------------------------------------------------------
+  frontend-a:
+    build:
+      context: ./appA/frontend
+      dockerfile: Dockerfile
+    container_name: frontend-appA
+    ports:
+      - "5173:80"
+    networks:
+      - sso-network
+    depends_on:
+      - django
+
+  # ----------------------------------------------------------
+  # 5. Frontend appB - React buildé, servi par Nginx
+  # ----------------------------------------------------------
+  frontend-b:
+    build:
+      context: ./appB/frontend
+      dockerfile: Dockerfile
+    container_name: frontend-appB
+    ports:
+      - "5174:80"
+    networks:
+      - sso-network
+    depends_on:
+      - springboot
+
+networks:
+  sso-network:
+    driver: bridge
