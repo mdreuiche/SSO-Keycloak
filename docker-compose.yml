@@ -1,0 +1,141 @@
+version: '3.9'
+
+# Docker Compose charge automatiquement le fichier .env
+# dans le même dossier que docker-compose.yml
+
+services:
+
+  # ----------------------------------------------------------
+  # 1. PostgreSQL - Base de données Keycloak
+  # ----------------------------------------------------------
+  postgres-keycloak:
+    image: postgres:16.2
+    container_name: keycloak-db
+    volumes:
+      - postgres_keycloak_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - sso_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------
+  # 2. Keycloak - Authorization Server
+  # ----------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/${POSTGRES_DB}
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_HOSTNAME: ${SERVER_IP}
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./realms:/opt/keycloak/data/import
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
+    networks:
+      - sso_network
+    healthcheck:
+      test: ["CMD-SHELL", "cat /proc/net/tcp6 2>/dev/null | grep '00001F90' || cat /proc/net/tcp 2>/dev/null | grep '1F90'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  # ----------------------------------------------------------
+  # 3. Django - Backend appA (Resource Server)
+  # ----------------------------------------------------------
+  django:
+    build:
+      context: ./appA/django_auth
+      dockerfile: Dockerfile
+    container_name: django-appA
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DEBUG: ${DEBUG}
+      ALLOWED_HOSTS: "localhost,127.0.0.1,django,${SERVER_IP}"
+      KEYCLOAK_URL: "http://${SERVER_IP}:8080"
+      KEYCLOAK_REALM: "sso"
+      KEYCLOAK_AUDIENCE: "appA"
+      CORS_ALLOWED_ORIGINS: "http://${SERVER_IP}:5173,http://localhost:5173"
+    ports:
+      - "8000:8000"
+    networks:
+      - sso_network
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: on-failure
+
+  # ----------------------------------------------------------
+  # 4. Spring Boot - Backend appB (Resource Server)
+  # ----------------------------------------------------------
+  springboot:
+    build:
+      context: ./appB/backend
+      dockerfile: Dockerfile
+    container_name: springboot-appB
+    environment:
+      KEYCLOAK_ISSUER_URI: "http://${SERVER_IP}:8080/realms/sso"
+      KEYCLOAK_EXPECTED_AUDIENCE: "appB"
+      CORS_ALLOWED_ORIGINS: "http://${SERVER_IP}:5174,http://localhost:5174"
+    ports:
+      - "8081:8081"
+    networks:
+      - sso_network
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: on-failure
+
+  # ----------------------------------------------------------
+  # 5. Frontend appA - React buildé, servi par Nginx
+  # ----------------------------------------------------------
+  frontend-a:
+    build:
+      context: ./appA/frontend
+      dockerfile: Dockerfile
+    container_name: frontend-appA
+    ports:
+      - "5173:80"
+    networks:
+      - sso_network
+    depends_on:
+      - django
+
+  # ----------------------------------------------------------
+  # 6. Frontend appB - React buildé, servi par Nginx
+  # ----------------------------------------------------------
+  frontend-b:
+    build:
+      context: ./appB/frontend
+      dockerfile: Dockerfile
+    container_name: frontend-appB
+    ports:
+      - "5174:80"
+    networks:
+      - sso_network
+    depends_on:
+      - springboot
+
+volumes:
+  postgres_keycloak_data:
+
+networks:
+  sso_network:
+    driver: bridge

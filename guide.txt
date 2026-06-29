@@ -1,0 +1,8 @@
+1-executer la commande suivante pour construire le projet: docker-compose build
+
+2-executer la commande suivante pour lancer le projet: docker-compose up -d
+
+3-executer la commande suivane pour arreter le projet: docker-compose down 
+
+4-executer la commande suivante pour voir les logs : docker-compose logs -f 
+ou pour voir les logs de chaque partie: docker-compose logs -f [django/keycloak/springboot/frontend-a/frontend-b]
