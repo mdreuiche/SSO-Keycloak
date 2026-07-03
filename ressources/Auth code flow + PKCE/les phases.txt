@@ -1,0 +1,13 @@
+Phase 1 — Initiation (étapes 1 à 4) : au clic sur "Connexion", keycloak-js génère un code_verifier (chaîne aléatoire) et calcule son code_challenge (SHA-256 du verifier). 
+Il redirige le navigateur vers Keycloak avec ce code_challenge. Keycloak affiche son formulaire de login, l'utilisateur saisit ses identifiants (+ OTP si MFA activé).
+
+Phase 2 — Échange du code (étapes 5 à 7) : Keycloak crée une session SSO et redirige le navigateur vers votre app avec un code à usage unique dans l'URL.
+ keycloak-js récupère ce code et appelle directement /token en envoyant le code + le code_verifier original.
+ Keycloak vérifie que SHA-256(code_verifier) correspond bien au code_challenge envoyé à l'étape 1 (c'est le cœur du PKCE — prouve que c'est bien le même client),
+ puis retourne les trois tokens. Ils sont stockés en mémoire JS uniquement.
+
+Phase 3 — Accès aux ressources (étapes 8 à 9) : chaque appel API envoie l'access_token en Bearer. Le backend récupère la clé publique RSA via le JWKS de Keycloak (mis en cache),
+ vérifie la signature, l'issuer, l'audience et l'expiration — tout localement, sans rappeler Keycloak à chaque requête.
+
+Phase 4 — Rafraîchissement : le setInterval de 20 secondes dans main.jsx appelle /token avec le refresh_token pour obtenir un nouvel access_token avant qu'il n'expire,
+de façon transparente pour l'utilisateur.

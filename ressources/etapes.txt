@@ -1,0 +1,12 @@
+les etapes a suivre pour la configuration de keycloak sur une application:
+□ Keycloak : créer le client (public, PKCE, redirect URIs, web origins, audience mapper)
+□ Frontend : keycloak.js, main.jsx (init + refresh), AuthContext.jsx, api.js
+□ Frontend : ProtectedRoute / AdminRoute si besoin de RBAC
+□ Frontend : CSP dans index.html (script-src 'self', connect-src incluant Keycloak + l'API)
+□ Backend : dépendance/librairie de validation JWT
+□ Backend : config issuer-uri / JWKS URL / audience attendue
+□ Backend : CORS autorisant l'origine du frontend
+□ Backend : extraction des rôles -> mapping en permissions de l'application
+□ Backend : (optionnel) synchronisation utilisateur local avec keycloak_sub
+□ Test : token obtenu pour une AUTRE application doit être rejeté (audience)
+□ Test : utilisateur sans le bon rôle doit recevoir 403 sur les routes admin
